@@ -273,3 +273,53 @@
     padding: 16px 16px max(80px, env(safe-area-inset-bottom));
   }
 }
+
+/* Custom Photo Skin Background & Frosted-Glass Surfaces */
+.app-wallpaper-layer {
+  position: fixed;
+  inset: -24px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--skin-wallpaper-blur, 6px));
+  transform: scale(1.04);
+  z-index: 0;
+  pointer-events: none;
+}
+
+[data-has-wallpaper='true'] .app-shell {
+  background: transparent;
+}
+
+[data-has-wallpaper='true'] .sidebar,
+[data-has-wallpaper='true'] .list-pane,
+[data-has-wallpaper='true'] .detail-pane {
+  position: relative;
+  z-index: 1;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+[data-has-wallpaper='true'] .sidebar {
+  background: color-mix(in srgb, var(--bg-sidebar) var(--skin-surface-strong, 90%), transparent);
+}
+
+[data-has-wallpaper='true'] .sidebar-footer {
+  background: transparent;
+}
+
+[data-has-wallpaper='true'] .list-pane {
+  background: color-mix(in srgb, var(--bg-list) var(--skin-surface-opacity, 82%), transparent);
+}
+
+[data-has-wallpaper='true'] .detail-pane {
+  background: color-mix(in srgb, var(--bg-editor) var(--skin-surface-opacity, 82%), transparent);
+}
+
+@media (max-width: 1060px) {
+  [data-has-wallpaper='true'] .sidebar {
+    position: fixed;
+    z-index: 40;
+  }
+}
+

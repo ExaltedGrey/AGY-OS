@@ -10,6 +10,7 @@ import {
   Inbox,
   MapPin,
   Moon,
+  Palette,
   Plus,
   ShieldCheck,
   Smartphone,
@@ -48,6 +49,7 @@ interface SidebarProps {
   backupMeta: BackupMeta;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onOpenThemeModal: () => void;
   onNewContact: () => void;
   onOpenCommandPalette: () => void;
   onOpenBackupModal: () => void;
@@ -72,6 +74,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   backupMeta,
   theme,
   onToggleTheme,
+  onOpenThemeModal,
   onNewContact,
   onOpenCommandPalette,
   onOpenBackupModal,
@@ -343,6 +346,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {backupMeta.has_unsaved_changes_since_backup ? 'Backup needed' : 'Backup & Sync'}
             </span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-open-theme-studio"
+            className="btn-icon"
+            onClick={() => {
+              onOpenThemeModal();
+              onClose();
+            }}
+            title="Appearance & Custom Photo Skin"
+            aria-label="Open Appearance and Custom Skin"
+          >
+            <Palette size={16} />
           </button>
 
           <button

@@ -180,3 +180,36 @@ export const PIONEER_PRESETS: Record<
   custom: { label: 'Custom Monthly Goal', monthlyHours: null, serviceYearHours: null },
 };
 
+export type AccentPresetId =
+  | 'sage'
+  | 'ocean'
+  | 'terracotta'
+  | 'olive'
+  | 'rose'
+  | 'slate'
+  | 'photo'
+  | 'custom';
+
+export interface CustomThemeSettings {
+  accentPreset: AccentPresetId;
+  customAccentHex: string;
+  photoAccentHex: string | null;
+  wallpaperDataUrl: string | null;
+  surfaceOpacity: number; // 55..95 (%)
+  wallpaperBlur: number; // 0..24 (px)
+}
+
+export const ACCENT_PRESETS: Array<{
+  id: Exclude<AccentPresetId, 'photo' | 'custom'>;
+  label: string;
+  hex: string;
+}> = [
+  { id: 'sage', label: 'Forest Sage', hex: '#2c4a3e' },
+  { id: 'ocean', label: 'Ocean Slate', hex: '#2b5876' },
+  { id: 'terracotta', label: 'Terracotta', hex: '#b05d33' },
+  { id: 'olive', label: 'Olive Moss', hex: '#4f6234' },
+  { id: 'rose', label: 'Dusty Rose', hex: '#964b5c' },
+  { id: 'slate', label: 'Deep Slate', hex: '#3e4c59' },
+];
+
+

@@ -201,4 +201,42 @@ describe('FieldnotesRepository (SQLite)', () => {
     freshRepo.deleteTimeEntry(first.id);
     expect(freshRepo.getMonthTotalMinutes('2026-12')).toBe(90);
   });
+
+  it('persists custom theme & photo skin across SQLite round-trips and deletes wallpaper cleanly', async () => {
+    const sampleDataUrl = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+    repo.saveCustomTheme({
+      accentPreset: 'photo',
+      customAccentHex: '#335577',
+      photoAccentHex: '#4a6b5d',
+      wallpaperDataUrl: sampleDataUrl,
+      surfaceOpacity: 76,
+      wallpaperBlur: 10,
+    });
+
+    const binary = client.exportBinary();
+    const wasmPath = path.resolve(process.cwd(), 'node_modules/sql.js/dist/sql-wasm.wasm');
+    const SQL = await initSqlJs({ locateFile: () => wasmPath });
+    const freshClient = new SQLiteClient();
+    freshClient.initWithDatabase(SQL);
+    await freshClient.importBinary(binary);
+
+    const freshRepo = new FieldnotesRepository(freshClient);
+    expect(freshRepo.getCustomTheme()).toEqual({
+      accentPreset: 'photo',
+      customAccentHex: '#335577',
+      photoAccentHex: '#4a6b5d',
+      wallpaperDataUrl: sampleDataUrl,
+      surfaceOpacity: 76,
+      wallpaperBlur: 10,
+    });
+
+    freshRepo.saveCustomTheme({
+      ...freshRepo.getCustomTheme(),
+      wallpaperDataUrl: null,
+      photoAccentHex: null,
+      accentPreset: 'sage',
+    });
+    expect(freshRepo.getCustomTheme().wallpaperDataUrl).toBeNull();
+    expect(freshRepo.getMeta('custom_theme_wallpaper')).toBeNull();
+  });
 });

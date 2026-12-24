@@ -4,6 +4,7 @@ import {
   HelpCircle,
   MapPin,
   Moon,
+  Palette,
   Plus,
   Search,
   Smartphone,
@@ -35,6 +36,7 @@ interface CommandPaletteProps {
   onOpenServiceTime: () => void;
   onOpenBackup: () => void;
   onOpenGuide: (tab?: GuideTab) => void;
+  onOpenThemeModal: () => void;
   onToggleTheme: () => void;
 }
 
@@ -60,6 +62,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenServiceTime,
   onOpenBackup,
   onOpenGuide,
+  onOpenThemeModal,
   onToggleTheme,
 }) => {
   const [query, setQuery] = useState('');
@@ -97,6 +100,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         run: () => {
           onOpenServiceTime();
           onClose();
+        },
+      },
+      {
+        id: 'act-skin',
+        label: 'Appearance & Custom Photo Skin',
+        sub: 'Upload a background photo, adjust blur/glass, or pick accent colors',
+        icon: <Palette size={15} />,
+        run: () => {
+          onClose();
+          onOpenThemeModal();
         },
       },
       {
@@ -201,6 +214,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onOpenBackup,
     onOpenGuide,
     onOpenServiceTime,
+    onOpenThemeModal,
     onSelectContact,
     onSelectTag,
     onSelectTerritory,

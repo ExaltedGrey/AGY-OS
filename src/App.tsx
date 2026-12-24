@@ -7,6 +7,7 @@ import { ContactList } from './components/ContactList';
 import { GuideModal, type GuideTab } from './components/GuideModal';
 import { ServiceTimeView } from './components/ServiceTimeView';
 import { Sidebar } from './components/Sidebar';
+import { ThemeModal } from './components/ThemeModal';
 import { useFieldnotes } from './hooks/useFieldnotes';
 import { formatStopwatch } from './utils/time';
 
@@ -22,6 +23,7 @@ export function App() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideTab, setGuideTab] = useState<GuideTab>('how_to_use');
+  const [themeOpen, setThemeOpen] = useState(false);
 
   const openGuide = (tab: GuideTab = 'how_to_use') => {
     setGuideTab(tab);
@@ -97,6 +99,13 @@ export function App() {
 
   return (
     <div className="app-shell" data-mobile-view={mobileView} data-section={activeSection}>
+      {fn.customTheme.wallpaperDataUrl && (
+        <div
+          className="app-wallpaper-layer"
+          style={{ backgroundImage: `url(${fn.customTheme.wallpaperDataUrl})` }}
+          aria-hidden="true"
+        />
+      )}
       <Sidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -119,6 +128,7 @@ export function App() {
         backupMeta={fn.backupMeta}
         theme={fn.theme}
         onToggleTheme={fn.toggleTheme}
+        onOpenThemeModal={() => setThemeOpen(true)}
         onNewContact={handleNewContact}
         onOpenCommandPalette={() => setPaletteOpen(true)}
         onOpenBackupModal={() => setBackupOpen(true)}
@@ -305,6 +315,7 @@ export function App() {
         onOpenServiceTime={openServiceTime}
         onOpenBackup={() => setBackupOpen(true)}
         onOpenGuide={openGuide}
+        onOpenThemeModal={() => setThemeOpen(true)}
         onToggleTheme={fn.toggleTheme}
       />
 
@@ -324,6 +335,17 @@ export function App() {
         initialTab={guideTab}
         onClose={() => setGuideOpen(false)}
         onOpenBackup={() => setBackupOpen(true)}
+      />
+
+      <ThemeModal
+        open={themeOpen}
+        onClose={() => setThemeOpen(false)}
+        theme={fn.theme}
+        onSetTheme={fn.setTheme}
+        customTheme={fn.customTheme}
+        onUpdateCustomTheme={fn.updateCustomTheme}
+        onResetCustomTheme={fn.resetCustomTheme}
+        onNotify={fn.showToast}
       />
 
       {fn.toast && (

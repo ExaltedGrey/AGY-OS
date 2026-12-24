@@ -220,6 +220,11 @@ export const GuideModal: React.FC<GuideModalProps> = ({
                     WhatsApp, or <strong>Copy as Text</strong>.
                   </li>
                   <li>
+                    <strong>Custom Photo Skin &amp; Colors:</strong> Tap the palette icon at the
+                    bottom of the left menu to upload a photo from your phone as a frosted-glass
+                    background skin, adjust blur &amp; opacity, or pick a custom accent color.
+                  </li>
+                  <li>
                     <strong>Desktop shortcut:</strong> Press <span className="kbd">⌘K</span> (or{' '}
                     <span className="kbd">Ctrl+K</span>) to jump to any contact, territory, or tag.
                   </li>

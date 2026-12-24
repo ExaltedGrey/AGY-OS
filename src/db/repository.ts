@@ -6,6 +6,7 @@ import type {
   Contact,
   ContactStatus,
   ContactSummary,
+  CustomThemeSettings,
   NewTimeEntryInput,
   NewVisitInput,
   PioneerRole,
@@ -19,6 +20,7 @@ import type {
 } from '../types/models';
 import { getTodayISO } from '../utils/date';
 import { extractTags, extractWikilinks } from '../utils/markdown';
+import { DEFAULT_CUSTOM_THEME, sanitizeCustomTheme } from '../utils/themeSkin';
 import { sqliteClient, type SQLiteClient } from './sqliteClient';
 
 function generateId(): string {
@@ -728,6 +730,43 @@ export class FieldnotesRepository {
 
   saveActiveTimer(timer: ActiveTimerState): void {
     this.setMeta('active_timer_json', JSON.stringify(timer));
+  }
+
+  // ---- Custom Theme & Photo Skin ----
+
+  getCustomTheme(): CustomThemeSettings {
+    const rawSettings = this.getMeta('custom_theme_json');
+    const wallpaperDataUrl = this.getMeta('custom_theme_wallpaper');
+    if (!rawSettings && !wallpaperDataUrl) {
+      return { ...DEFAULT_CUSTOM_THEME };
+    }
+    try {
+      const parsed = rawSettings ? (JSON.parse(rawSettings) as Partial<CustomThemeSettings>) : {};
+      return sanitizeCustomTheme({
+        ...parsed,
+        wallpaperDataUrl: wallpaperDataUrl ?? parsed.wallpaperDataUrl ?? null,
+      });
+    } catch {
+      return sanitizeCustomTheme({ wallpaperDataUrl });
+    }
+  }
+
+  saveCustomTheme(settings: CustomThemeSettings): void {
+    const clean = sanitizeCustomTheme(settings);
+    const metaPayload = {
+      accentPreset: clean.accentPreset,
+      customAccentHex: clean.customAccentHex,
+      photoAccentHex: clean.photoAccentHex,
+      surfaceOpacity: clean.surfaceOpacity,
+      wallpaperBlur: clean.wallpaperBlur,
+    };
+    this.setMeta('custom_theme_json', JSON.stringify(metaPayload));
+    if (clean.wallpaperDataUrl) {
+      this.setMeta('custom_theme_wallpaper', clean.wallpaperDataUrl);
+    } else {
+      this.db.run(`DELETE FROM app_meta WHERE key = 'custom_theme_wallpaper'`);
+      this.client.scheduleSave();
+    }
   }
 }
 

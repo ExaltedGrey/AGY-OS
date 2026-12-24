@@ -9,6 +9,7 @@ import type {
   Contact,
   ContactStatus,
   ContactSummary,
+  CustomThemeSettings,
   NewTimeEntryInput,
   NewVisitInput,
   PioneerSettings,
@@ -22,6 +23,7 @@ import type {
 } from '../types/models';
 import { getTodayISO } from '../utils/date';
 import { exportObsidianZip } from '../utils/markdown';
+import { applyCustomThemeToDocument, DEFAULT_CUSTOM_THEME } from '../utils/themeSkin';
 import {
   computeElapsedMs,
   formatDurationMinutes,
@@ -70,6 +72,7 @@ export function useFieldnotes() {
     accumulated_ms: 0,
     note: '',
   });
+  const [customTheme, setCustomTheme] = useState<CustomThemeSettings>(DEFAULT_CUSTOM_THEME);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [filter, setFilter] = useState<SmartFilter>({ type: 'all' });
@@ -107,6 +110,10 @@ export function useFieldnotes() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    applyCustomThemeToDocument(customTheme, theme);
+  }, [customTheme, theme]);
+
   // Tick every second only while the live service timer is running
   useEffect(() => {
     if (!activeTimer.running) return;
@@ -124,6 +131,7 @@ export function useFieldnotes() {
     setBackupMeta(repository.getBackupMeta());
     setPioneerSettings(repository.getPioneerSettings());
     setActiveTimer(repository.getActiveTimer());
+    setCustomTheme(repository.getCustomTheme());
     setVersion((v) => v + 1);
     setSelectedContactId((prev) => {
       if (prev && all.some((c) => c.id === prev)) return prev;
@@ -542,6 +550,24 @@ export function useFieldnotes() {
     [refreshAll]
   );
 
+  const updateCustomTheme = useCallback(
+    (patch: Partial<CustomThemeSettings>) => {
+      setCustomTheme((prev) => {
+        const next: CustomThemeSettings = { ...prev, ...patch };
+        repository.saveCustomTheme(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const resetCustomTheme = useCallback(() => {
+    const next = { ...DEFAULT_CUSTOM_THEME };
+    repository.saveCustomTheme(next);
+    setCustomTheme(next);
+    showToast('Theme reset to default');
+  }, [showToast]);
+
   return {
     ready,
     initError,
@@ -564,7 +590,11 @@ export function useFieldnotes() {
     sortBy,
     setSortBy,
     theme,
+    setTheme,
     toggleTheme,
+    customTheme,
+    updateCustomTheme,
+    resetCustomTheme,
     toast,
     showToast,
     createContact,
