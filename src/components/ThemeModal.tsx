@@ -148,7 +148,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
               ref={fileInputRef}
               id="input-wallpaper-file"
               type="file"
-              accept="image/*"
+              accept="image/*,image/heic,image/heif,.heic,.heif"
               onChange={(e) => void handleFileSelected(e)}
               style={{ display: 'none' }}
             />
@@ -167,7 +167,7 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <ImagePlus size={14} />
-                    {processing ? 'Optimizing…' : 'Change Photo'}
+                    {processing ? 'Converting & optimizing…' : 'Change Photo'}
                   </button>
                   <button
                     type="button"
@@ -230,8 +230,8 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <ImagePlus size={20} style={{ color: 'var(--accent)' }} />
-                <span>{processing ? 'Optimizing photo…' : 'Choose Photo from Device'}</span>
-                <small>JPG, PNG, or WebP · Stays 100% private &amp; local</small>
+                <span>{processing ? 'Converting & optimizing photo…' : 'Choose Photo from Device'}</span>
+                <small>JPG, PNG, WebP, or HEIC (iPhone / Google Photos) · 100% private</small>
               </button>
             )}
           </div>

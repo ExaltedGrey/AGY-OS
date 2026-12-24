@@ -4,6 +4,7 @@ import {
   clampSurfaceOpacity,
   clampWallpaperBlur,
   estimateDataUrlKb,
+  hasHeicMagicBytes,
   hexToAccentTokens,
   normalizeHex,
   resolveActiveAccentHex,
@@ -72,5 +73,16 @@ describe('themeSkin utilities', () => {
       })
     ).toBe('#884422');
     expect(estimateDataUrlKb('data:image/webp;base64,' + 'A'.repeat(4096))).toBe(3);
+  });
+
+  it('detects HEIC/HEIF ISO BMFF magic bytes accurately', () => {
+    const heicHeader = new Uint8Array([
+      0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63,
+    ]); // ....ftypheic
+    const jpegHeader = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01,
+    ]);
+    expect(hasHeicMagicBytes(heicHeader)).toBe(true);
+    expect(hasHeicMagicBytes(jpegHeader)).toBe(false);
   });
 });

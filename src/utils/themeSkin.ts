@@ -261,64 +261,146 @@ export function estimateDataUrlKb(dataUrl: string | null): number {
   return Math.max(1, Math.round((base64Len * 0.75) / 1024));
 }
 
+const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1', 'heim', 'heis']);
+
+export function hasHeicMagicBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  // ISO BMFF box header: bytes [4..7] === 'ftyp', bytes [8..11] === major brand
+  const ftyp = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+  if (ftyp !== 'ftyp') return false;
+  const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+  return HEIF_BRANDS.has(brand);
+}
+
+export async function isHeicBlob(file: Blob & { name?: string }): Promise<boolean> {
+  const mime = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  if (
+    mime === 'image/heic' ||
+    mime === 'image/heif' ||
+    mime === 'image/heic-sequence' ||
+    mime === 'image/heif-sequence' ||
+    name.endsWith('.heic') ||
+    name.endsWith('.heif')
+  ) {
+    return true;
+  }
+  try {
+    const headerBuf = await file.slice(0, 16).arrayBuffer();
+    return hasHeicMagicBytes(new Uint8Array(headerBuf));
+  } catch {
+    return false;
+  }
+}
+
+function decodeBlobToImage(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(blob);
+    const el = new Image();
+    el.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(el);
+    };
+    el.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Native image decode failed'));
+    };
+    el.src = objectUrl;
+  });
+}
+
+async function convertHeicToJpegBlob(blob: Blob): Promise<Blob> {
+  const { heicTo } = await import('heic-to');
+  return heicTo({
+    blob,
+    type: 'image/jpeg',
+    quality: 0.9,
+  });
+}
+
 export async function processWallpaperFile(
   file: File
 ): Promise<{ dataUrl: string; dominantHex: string; sizeKb: number }> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Please choose a valid image file (JPG, PNG, or WebP).');
+  const mime = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  const heicDetected = await isHeicBlob(file);
+
+  // Android Google Photos & Files pickers sometimes return an empty MIME type; allow image/*,
+  // recognized image extensions, HEIC magic bytes, or empty MIME to attempt decoding.
+  const hasImageExt = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(name);
+  if (mime && !mime.startsWith('image/') && !heicDetected && !hasImageExt) {
+    throw new Error('Please choose a valid photo (JPG, PNG, WebP, or HEIC).');
   }
 
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Could not decode this image. Try a JPG or PNG photo.'));
-      el.src = objectUrl;
-    });
-
-    const maxEdge = 1600;
-    let width = img.naturalWidth || img.width;
-    let height = img.naturalHeight || img.height;
-    if (width > maxEdge || height > maxEdge) {
-      if (width >= height) {
-        height = Math.max(1, Math.round((height * maxEdge) / width));
-        width = maxEdge;
-      } else {
-        width = Math.max(1, Math.round((width * maxEdge) / height));
-        height = maxEdge;
+  let img: HTMLImageElement;
+  if (heicDetected) {
+    // Try native decode first (iOS/macOS Safari handles HEIC natively & instantaneously),
+    // then fall back to client-side heic-to decoding on Chrome/Android/Windows/Firefox.
+    try {
+      img = await decodeBlobToImage(file);
+    } catch {
+      try {
+        const converted = await convertHeicToJpegBlob(file);
+        img = await decodeBlobToImage(converted);
+      } catch {
+        throw new Error(
+          'Could not convert this HEIC photo. Please try another image or export it as JPG.'
+        );
       }
     }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Image processing is not available in this browser.');
+  } else {
+    try {
+      img = await decodeBlobToImage(file);
+    } catch {
+      // Fallback: some Google Photos HEIC files have unusual headers/extensions — try heic-to
+      try {
+        const converted = await convertHeicToJpegBlob(file);
+        img = await decodeBlobToImage(converted);
+      } catch {
+        throw new Error('Could not decode this image. Please try a JPG, PNG, WebP, or HEIC photo.');
+      }
     }
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const dominantHex = extractDominantHexFromCanvas(canvas);
-
-    // Prefer WebP for smaller footprint, fall back to JPEG cleanly
-    let dataUrl = canvas.toDataURL('image/webp', 0.8);
-    if (!dataUrl.startsWith('data:image/webp')) {
-      dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-    }
-
-    // If still large (> 350 KB), compress slightly further
-    if (estimateDataUrlKb(dataUrl) > 350) {
-      const mime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
-      dataUrl = canvas.toDataURL(mime, 0.65);
-    }
-
-    return {
-      dataUrl,
-      dominantHex,
-      sizeKb: estimateDataUrlKb(dataUrl),
-    };
-  } finally {
-    URL.revokeObjectURL(objectUrl);
   }
+
+  const maxEdge = 1600;
+  let width = img.naturalWidth || img.width;
+  let height = img.naturalHeight || img.height;
+  if (width > maxEdge || height > maxEdge) {
+    if (width >= height) {
+      height = Math.max(1, Math.round((height * maxEdge) / width));
+      width = maxEdge;
+    } else {
+      width = Math.max(1, Math.round((width * maxEdge) / height));
+      height = maxEdge;
+    }
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Image processing is not available in this browser.');
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const dominantHex = extractDominantHexFromCanvas(canvas);
+
+  // Prefer WebP for smaller footprint, fall back to JPEG cleanly
+  let dataUrl = canvas.toDataURL('image/webp', 0.8);
+  if (!dataUrl.startsWith('data:image/webp')) {
+    dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+  }
+
+  // If still large (> 350 KB), compress slightly further
+  if (estimateDataUrlKb(dataUrl) > 350) {
+    const outMime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+    dataUrl = canvas.toDataURL(outMime, 0.65);
+  }
+
+  return {
+    dataUrl,
+    dominantHex,
+    sizeKb: estimateDataUrlKb(dataUrl),
+  };
 }

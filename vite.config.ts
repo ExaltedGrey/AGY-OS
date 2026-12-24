@@ -36,10 +36,20 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,wasm,ico,png,woff2}'],
+        globIgnores: ['**/heic-to*.js'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/heic-to.*\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'heic-decoder-cache',
+            },
+          },
+        ],
       },
     }),
   ],
