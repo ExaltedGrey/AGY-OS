@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sun,
+  Timer,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -26,11 +27,17 @@ import type {
   TerritoryCount,
   ThemeMode,
 } from '../types/models';
+import { formatDurationMinutes, formatStopwatch } from '../utils/time';
 import type { GuideTab } from './GuideModal';
 
 interface SidebarProps {
   open: boolean;
   onClose: () => void;
+  activeSection: 'contacts' | 'time';
+  onOpenServiceTime: () => void;
+  currentMonthTotalMinutes: number;
+  timerRunning: boolean;
+  timerElapsedMs: number;
   filter: SmartFilter;
   onSelectFilter: (filter: SmartFilter) => void;
   totalCount: number;
@@ -50,6 +57,11 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   open,
   onClose,
+  activeSection,
+  onOpenServiceTime,
+  currentMonthTotalMinutes,
+  timerRunning,
+  timerElapsedMs,
   filter,
   onSelectFilter,
   totalCount,
@@ -71,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const isActive = (type: SmartFilter['type'], value?: string) =>
-    filter.type === type && filter.value === value;
+    activeSection === 'contacts' && filter.type === type && filter.value === value;
 
   return (
     <>
@@ -125,6 +137,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <nav className="sidebar-scroll">
+          <div className="sidebar-section">
+            <div className="sidebar-section-title">Pioneering &amp; Time</div>
+            <button
+              type="button"
+              id="btn-nav-service-time"
+              className={`nav-item ${activeSection === 'time' ? 'active' : ''}`}
+              onClick={() => {
+                onOpenServiceTime();
+                onClose();
+              }}
+            >
+              <span className="nav-item-left">
+                <Timer size={15} />
+                <span className="nav-item-label">Service Time</span>
+              </span>
+              {timerRunning || timerElapsedMs > 0 ? (
+                <span className="nav-badge timer-active">
+                  {timerRunning ? '● ' : ''}
+                  {formatStopwatch(timerElapsedMs)}
+                </span>
+              ) : (
+                <span className="nav-badge">
+                  {formatDurationMinutes(currentMonthTotalMinutes)}
+                </span>
+              )}
+            </button>
+          </div>
+
           <div className="sidebar-section">
             <div className="sidebar-section-title">Ministry</div>
             <button

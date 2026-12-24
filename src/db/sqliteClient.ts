@@ -50,9 +50,19 @@ CREATE TABLE IF NOT EXISTS app_meta (
   value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS time_entries (
+  id TEXT PRIMARY KEY,
+  entry_date TEXT NOT NULL,
+  duration_minutes INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'manual',
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_visits_contact_date ON visits(contact_id, visit_date DESC);
 CREATE INDEX IF NOT EXISTS idx_contacts_status ON contacts(status);
 CREATE INDEX IF NOT EXISTS idx_contacts_next_visit ON contacts(next_visit_date);
+CREATE INDEX IF NOT EXISTS idx_time_entries_date ON time_entries(entry_date DESC);
 `;
 
 function applySchemaAndMigrations(db: Database): void {

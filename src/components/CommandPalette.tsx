@@ -8,6 +8,7 @@ import {
   Search,
   Smartphone,
   Sun,
+  Timer,
   User,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,6 +32,7 @@ interface CommandPaletteProps {
   onSelectTerritory: (territory: string) => void;
   onSelectTag: (tag: string) => void;
   onNewContact: () => void;
+  onOpenServiceTime: () => void;
   onOpenBackup: () => void;
   onOpenGuide: (tab?: GuideTab) => void;
   onToggleTheme: () => void;
@@ -55,6 +57,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectTerritory,
   onSelectTag,
   onNewContact,
+  onOpenServiceTime,
   onOpenBackup,
   onOpenGuide,
   onToggleTheme,
@@ -83,6 +86,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <Plus size={15} />,
         run: () => {
           onNewContact();
+          onClose();
+        },
+      },
+      {
+        id: 'act-service-time',
+        label: 'Service Time & Pioneer Timer',
+        sub: 'Start/stop live service timer, add hours, or view monthly goal',
+        icon: <Timer size={15} />,
+        run: () => {
+          onOpenServiceTime();
           onClose();
         },
       },
@@ -187,6 +200,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onNewContact,
     onOpenBackup,
     onOpenGuide,
+    onOpenServiceTime,
     onSelectContact,
     onSelectTag,
     onSelectTerritory,

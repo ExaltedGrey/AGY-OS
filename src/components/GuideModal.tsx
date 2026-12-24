@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Timer,
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -174,6 +175,31 @@ export const GuideModal: React.FC<GuideModalProps> = ({
                     Each invite comes pre-filled with their name, address, best time, last
                     scriptures, next question, and <strong>visit notes</strong>, plus a 9:00 AM
                     reminder.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="transfer-card">
+                <h3>
+                  <Timer size={15} style={{ color: 'var(--accent)' }} />
+                  Service Time &amp; Pioneer Tracker
+                </h3>
+                <ul className="guide-list">
+                  <li>
+                    <strong>Live Service Timer:</strong> Open <strong>Service Time</strong> in the
+                    left menu and tap <strong>Start Service Timer</strong> when you arrive at the
+                    hall or begin service. It keeps running accurately even if you lock your phone
+                    or browse your contacts, and saves right to the month when you tap{' '}
+                    <strong>Stop &amp; Save</strong>.
+                  </li>
+                  <li>
+                    <strong>Manual Add Time:</strong> Use the quick chips (<code>+30m</code>,{' '}
+                    <code>+1h</code>, <code>+2h</code>) or enter any hours and minutes for any date.
+                  </li>
+                  <li>
+                    <strong>Pioneer Goals &amp; Report:</strong> Pick Auxiliary (15h / 30h),
+                    Regular Pioneer (50h + Sep–Aug Service Year total), or a custom goal, and tap{' '}
+                    <strong>Copy Report</strong> at the end of the month.
                   </li>
                 </ul>
               </div>

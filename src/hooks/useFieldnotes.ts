@@ -3,21 +3,31 @@ import { repository } from '../db/repository';
 import { seedSampleMinistryData } from '../db/seedData';
 import { sqliteClient } from '../db/sqliteClient';
 import type {
+  ActiveTimerState,
   BacklinkItem,
   BackupMeta,
   Contact,
   ContactStatus,
   ContactSummary,
+  NewTimeEntryInput,
   NewVisitInput,
+  PioneerSettings,
   SmartFilter,
   SortOption,
   TagCount,
   TerritoryCount,
   ThemeMode,
+  TimeEntry,
   Visit,
 } from '../types/models';
 import { getTodayISO } from '../utils/date';
 import { exportObsidianZip } from '../utils/markdown';
+import {
+  computeElapsedMs,
+  formatDurationMinutes,
+  getMonthKey,
+  getServiceYearRange,
+} from '../utils/time';
 import { decryptVault, encryptVault, isEncryptedVaultBytes } from '../utils/vaultCrypto';
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -48,6 +58,19 @@ export function useFieldnotes() {
     contact_count: 0,
     visit_count: 0,
   });
+
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getMonthKey());
+  const [pioneerSettings, setPioneerSettings] = useState<PioneerSettings>({
+    role: 'none',
+    custom_goal_hours: 50,
+  });
+  const [activeTimer, setActiveTimer] = useState<ActiveTimerState>({
+    running: false,
+    started_at_ms: null,
+    accumulated_ms: 0,
+    note: '',
+  });
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [filter, setFilter] = useState<SmartFilter>({ type: 'all' });
   const [searchQuery, setSearchQuery] = useState('');
@@ -84,6 +107,14 @@ export function useFieldnotes() {
     }
   }, [theme]);
 
+  // Tick every second only while the live service timer is running
+  useEffect(() => {
+    if (!activeTimer.running) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeTimer.running]);
+
   const refreshAll = useCallback(() => {
     const all = repository.listContacts();
     setContacts(all);
@@ -91,6 +122,8 @@ export function useFieldnotes() {
     setTags(repository.listTags());
     setDueCount(repository.countDueFollowUps());
     setBackupMeta(repository.getBackupMeta());
+    setPioneerSettings(repository.getPioneerSettings());
+    setActiveTimer(repository.getActiveTimer());
     setVersion((v) => v + 1);
     setSelectedContactId((prev) => {
       if (prev && all.some((c) => c.id === prev)) return prev;
@@ -349,6 +382,166 @@ export function useFieldnotes() {
     setTheme((t) => (t === 'light' ? 'dark' : 'light'));
   }, []);
 
+  // ---- Service Time & Pioneer Actions ----
+
+  const currentMonthKey = getMonthKey();
+
+  const monthTimeEntries: TimeEntry[] = useMemo(() => {
+    if (!ready) return [];
+    return repository.listTimeEntriesForMonth(selectedMonth);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, selectedMonth, version]);
+
+  const monthTotalMinutes = useMemo(() => {
+    if (!ready) return 0;
+    return repository.getMonthTotalMinutes(selectedMonth);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, selectedMonth, version]);
+
+  const currentMonthTotalMinutes = useMemo(() => {
+    if (!ready) return 0;
+    return repository.getMonthTotalMinutes(currentMonthKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, currentMonthKey, version]);
+
+  const serviceYearInfo = useMemo(() => getServiceYearRange(selectedMonth), [selectedMonth]);
+
+  const serviceYearTotalMinutes = useMemo(() => {
+    if (!ready) return 0;
+    return repository.getRangeTotalMinutes(serviceYearInfo.startDate, serviceYearInfo.endDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, serviceYearInfo, version]);
+
+  const timerElapsedMs = useMemo(
+    () => computeElapsedMs(activeTimer, nowMs),
+    [activeTimer, nowMs]
+  );
+
+  const startTimer = useCallback(
+    (initialNote?: string) => {
+      const now = Date.now();
+      const next: ActiveTimerState = {
+        running: true,
+        started_at_ms: now,
+        accumulated_ms: activeTimer.accumulated_ms,
+        note: initialNote !== undefined ? initialNote : activeTimer.note,
+      };
+      repository.saveActiveTimer(next);
+      setActiveTimer(next);
+      setNowMs(now);
+      showToast('Service timer started');
+    },
+    [activeTimer.accumulated_ms, activeTimer.note, showToast]
+  );
+
+  const pauseTimer = useCallback(() => {
+    if (!activeTimer.running) return;
+    const elapsed = computeElapsedMs(activeTimer, Date.now());
+    const next: ActiveTimerState = {
+      running: false,
+      started_at_ms: null,
+      accumulated_ms: elapsed,
+      note: activeTimer.note,
+    };
+    repository.saveActiveTimer(next);
+    setActiveTimer(next);
+    showToast('Timer paused');
+  }, [activeTimer, showToast]);
+
+  const resumeTimer = useCallback(() => {
+    if (activeTimer.running) return;
+    const now = Date.now();
+    const next: ActiveTimerState = {
+      running: true,
+      started_at_ms: now,
+      accumulated_ms: activeTimer.accumulated_ms,
+      note: activeTimer.note,
+    };
+    repository.saveActiveTimer(next);
+    setActiveTimer(next);
+    setNowMs(now);
+  }, [activeTimer]);
+
+  const updateTimerNote = useCallback(
+    (note: string) => {
+      const next: ActiveTimerState = { ...activeTimer, note };
+      repository.saveActiveTimer(next);
+      setActiveTimer(next);
+    },
+    [activeTimer]
+  );
+
+  const stopAndSaveTimer = useCallback(() => {
+    const elapsed = computeElapsedMs(activeTimer, Date.now());
+    const minutes = Math.max(1, Math.round(elapsed / 60000));
+    const today = getTodayISO();
+    repository.addTimeEntry({
+      entry_date: today,
+      duration_minutes: minutes,
+      note: activeTimer.note,
+      source: 'timer',
+    });
+    const cleared: ActiveTimerState = {
+      running: false,
+      started_at_ms: null,
+      accumulated_ms: 0,
+      note: '',
+    };
+    repository.saveActiveTimer(cleared);
+    setSelectedMonth(today.slice(0, 7));
+    refreshAll();
+    showToast(`Saved ${formatDurationMinutes(minutes)} to ${today.slice(0, 7)}`);
+  }, [activeTimer, refreshAll, showToast]);
+
+  const discardTimer = useCallback(() => {
+    const cleared: ActiveTimerState = {
+      running: false,
+      started_at_ms: null,
+      accumulated_ms: 0,
+      note: '',
+    };
+    repository.saveActiveTimer(cleared);
+    setActiveTimer(cleared);
+    showToast('Timer reset');
+  }, [showToast]);
+
+  const addTimeEntry = useCallback(
+    (input: NewTimeEntryInput) => {
+      const saved = repository.addTimeEntry(input);
+      setSelectedMonth(saved.entry_date.slice(0, 7));
+      refreshAll();
+      showToast(`Added ${formatDurationMinutes(saved.duration_minutes)}`);
+    },
+    [refreshAll, showToast]
+  );
+
+  const updateTimeEntry = useCallback(
+    (id: string, patch: Partial<Pick<TimeEntry, 'entry_date' | 'duration_minutes' | 'note'>>) => {
+      repository.updateTimeEntry(id, patch);
+      refreshAll();
+      showToast('Time entry updated');
+    },
+    [refreshAll, showToast]
+  );
+
+  const deleteTimeEntry = useCallback(
+    (id: string) => {
+      repository.deleteTimeEntry(id);
+      refreshAll();
+      showToast('Time entry deleted');
+    },
+    [refreshAll, showToast]
+  );
+
+  const updatePioneerSettings = useCallback(
+    (settings: PioneerSettings) => {
+      repository.savePioneerSettings(settings);
+      setPioneerSettings(settings);
+      refreshAll();
+    },
+    [refreshAll]
+  );
+
   return {
     ready,
     initError,
@@ -387,5 +580,25 @@ export function useFieldnotes() {
     exportMarkdownBundle,
     importBackupFile,
     resetAllData,
+    selectedMonth,
+    setSelectedMonth,
+    monthTimeEntries,
+    monthTotalMinutes,
+    currentMonthTotalMinutes,
+    serviceYearInfo,
+    serviceYearTotalMinutes,
+    pioneerSettings,
+    updatePioneerSettings,
+    activeTimer,
+    timerElapsedMs,
+    startTimer,
+    pauseTimer,
+    resumeTimer,
+    updateTimerNote,
+    stopAndSaveTimer,
+    discardTimer,
+    addTimeEntry,
+    updateTimeEntry,
+    deleteTimeEntry,
   };
 }

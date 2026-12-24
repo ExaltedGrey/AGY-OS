@@ -9,6 +9,10 @@
   position: relative;
 }
 
+.app-shell[data-section='time'] {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
 /* Left Navigation Rail */
 .sidebar {
   display: flex;
@@ -200,6 +204,10 @@
 @media (max-width: 1060px) {
   .app-shell {
     grid-template-columns: var(--list-width) minmax(0, 1fr);
+  }
+
+  .app-shell[data-section='time'] {
+    grid-template-columns: 1fr;
   }
 
   .sidebar {

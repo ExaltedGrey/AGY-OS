@@ -144,4 +144,61 @@ describe('FieldnotesRepository (SQLite)', () => {
     repo.updateVisit(visit.id, { notes: 'Updated note mentioning [[Maria Santos]] #science' });
     expect(repo.listVisitsForContact(carlos.id)[0].notes).toContain('Updated note');
   });
+
+  it('persists time entries, monthly/service-year totals, pioneer goals, and active timer across SQLite round-trips', async () => {
+    const first = repo.addTimeEntry({
+      entry_date: '2026-12-05',
+      duration_minutes: 120,
+      note: 'Morning group',
+      source: 'timer',
+    });
+    repo.addTimeEntry({
+      entry_date: '2026-12-12',
+      duration_minutes: 90,
+      note: 'Bible studies',
+      source: 'manual',
+    });
+    repo.addTimeEntry({
+      entry_date: '2026-10-15',
+      duration_minutes: 180,
+      note: 'Earlier in service year',
+      source: 'manual',
+    });
+
+    expect(repo.getMonthTotalMinutes('2026-12')).toBe(210);
+    expect(repo.getRangeTotalMinutes('2026-09-01', '2027-08-31')).toBe(390);
+    expect(repo.listTimeEntriesForMonth('2026-12')).toHaveLength(2);
+
+    repo.updateTimeEntry(first.id, { duration_minutes: 150, note: 'Updated morning group' });
+    expect(repo.getMonthTotalMinutes('2026-12')).toBe(240);
+
+    repo.savePioneerSettings({ role: 'regular_50', custom_goal_hours: 50 });
+    repo.saveActiveTimer({
+      running: true,
+      started_at_ms: 1700000000000,
+      accumulated_ms: 60000,
+      note: 'Cart witnessing',
+    });
+
+    // Verify binary SQLite export/import retains all time & pioneer data
+    const binary = client.exportBinary();
+    const wasmPath = path.resolve(process.cwd(), 'node_modules/sql.js/dist/sql-wasm.wasm');
+    const SQL = await initSqlJs({ locateFile: () => wasmPath });
+    const freshClient = new SQLiteClient();
+    freshClient.initWithDatabase(SQL);
+    await freshClient.importBinary(binary);
+
+    const freshRepo = new FieldnotesRepository(freshClient);
+    expect(freshRepo.getMonthTotalMinutes('2026-12')).toBe(240);
+    expect(freshRepo.getPioneerSettings()).toEqual({ role: 'regular_50', custom_goal_hours: 50 });
+    expect(freshRepo.getActiveTimer()).toEqual({
+      running: true,
+      started_at_ms: 1700000000000,
+      accumulated_ms: 60000,
+      note: 'Cart witnessing',
+    });
+
+    freshRepo.deleteTimeEntry(first.id);
+    expect(freshRepo.getMonthTotalMinutes('2026-12')).toBe(90);
+  });
 });

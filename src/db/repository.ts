@@ -1,13 +1,19 @@
 import type { BindParams, Database } from 'sql.js';
 import type {
+  ActiveTimerState,
   BacklinkItem,
   BackupMeta,
   Contact,
   ContactStatus,
   ContactSummary,
+  NewTimeEntryInput,
   NewVisitInput,
+  PioneerRole,
+  PioneerSettings,
   TagCount,
   TerritoryCount,
+  TimeEntry,
+  TimeEntrySource,
   Visit,
   VisitOutcome,
 } from '../types/models';
@@ -573,6 +579,155 @@ export class FieldnotesRepository {
       [today]
     );
     return Number(rows[0]?.c ?? 0);
+  }
+
+  // ---- Service Time & Pioneer Tracking ----
+
+  listTimeEntriesForMonth(monthKey: string): TimeEntry[] {
+    const rows = queryAll<Record<string, unknown>>(
+      this.db,
+      `SELECT * FROM time_entries
+       WHERE substr(entry_date, 1, 7) = ?
+       ORDER BY entry_date DESC, created_at DESC`,
+      [monthKey]
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      entry_date: String(row.entry_date ?? ''),
+      duration_minutes: Math.max(0, Number(row.duration_minutes ?? 0)),
+      note: String(row.note ?? ''),
+      source: ((row.source as TimeEntrySource) || 'manual') as TimeEntrySource,
+      created_at: String(row.created_at ?? ''),
+    }));
+  }
+
+  getMonthTotalMinutes(monthKey: string): number {
+    const rows = queryAll<{ total: number | null }>(
+      this.db,
+      `SELECT COALESCE(SUM(duration_minutes), 0) AS total
+       FROM time_entries
+       WHERE substr(entry_date, 1, 7) = ?`,
+      [monthKey]
+    );
+    return Number(rows[0]?.total ?? 0);
+  }
+
+  getRangeTotalMinutes(startDate: string, endDate: string): number {
+    const rows = queryAll<{ total: number | null }>(
+      this.db,
+      `SELECT COALESCE(SUM(duration_minutes), 0) AS total
+       FROM time_entries
+       WHERE entry_date >= ? AND entry_date <= ?`,
+      [startDate, endDate]
+    );
+    return Number(rows[0]?.total ?? 0);
+  }
+
+  addTimeEntry(input: NewTimeEntryInput): TimeEntry {
+    const now = new Date().toISOString();
+    const entry: TimeEntry = {
+      id: generateId(),
+      entry_date: input.entry_date || getTodayISO(),
+      duration_minutes: Math.max(1, Math.round(input.duration_minutes)),
+      note: input.note.trim(),
+      source: input.source,
+      created_at: now,
+    };
+
+    this.db.run(
+      `INSERT INTO time_entries (id, entry_date, duration_minutes, note, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        entry.id,
+        entry.entry_date,
+        entry.duration_minutes,
+        entry.note,
+        entry.source,
+        entry.created_at,
+      ]
+    );
+
+    this.markModified();
+    return entry;
+  }
+
+  updateTimeEntry(
+    id: string,
+    patch: Partial<Pick<TimeEntry, 'entry_date' | 'duration_minutes' | 'note'>>
+  ): TimeEntry | null {
+    const rows = queryAll<Record<string, unknown>>(
+      this.db,
+      `SELECT * FROM time_entries WHERE id = ?`,
+      [id]
+    );
+    if (!rows[0]) return null;
+
+    const existing: TimeEntry = {
+      id: String(rows[0].id),
+      entry_date: String(rows[0].entry_date ?? ''),
+      duration_minutes: Number(rows[0].duration_minutes ?? 0),
+      note: String(rows[0].note ?? ''),
+      source: ((rows[0].source as TimeEntrySource) || 'manual') as TimeEntrySource,
+      created_at: String(rows[0].created_at ?? ''),
+    };
+
+    const updated: TimeEntry = {
+      ...existing,
+      entry_date: patch.entry_date ?? existing.entry_date,
+      duration_minutes:
+        patch.duration_minutes !== undefined
+          ? Math.max(1, Math.round(patch.duration_minutes))
+          : existing.duration_minutes,
+      note: patch.note !== undefined ? patch.note.trim() : existing.note,
+    };
+
+    this.db.run(
+      `UPDATE time_entries SET entry_date = ?, duration_minutes = ?, note = ? WHERE id = ?`,
+      [updated.entry_date, updated.duration_minutes, updated.note, id]
+    );
+    this.markModified();
+    return updated;
+  }
+
+  deleteTimeEntry(id: string): void {
+    this.db.run(`DELETE FROM time_entries WHERE id = ?`, [id]);
+    this.markModified();
+  }
+
+  getPioneerSettings(): PioneerSettings {
+    const rawRole = this.getMeta('pioneer_role') as PioneerRole | null;
+    const validRoles: PioneerRole[] = ['none', 'aux_15', 'aux_30', 'regular_50', 'custom'];
+    const role: PioneerRole = rawRole && validRoles.includes(rawRole) ? rawRole : 'none';
+    const rawGoal = Number(this.getMeta('pioneer_custom_goal_hours') ?? 50);
+    const custom_goal_hours = Number.isFinite(rawGoal) && rawGoal > 0 ? Math.round(rawGoal) : 50;
+    return { role, custom_goal_hours };
+  }
+
+  savePioneerSettings(settings: PioneerSettings): void {
+    this.setMeta('pioneer_role', settings.role);
+    this.setMeta('pioneer_custom_goal_hours', String(Math.max(1, Math.round(settings.custom_goal_hours))));
+  }
+
+  getActiveTimer(): ActiveTimerState {
+    const raw = this.getMeta('active_timer_json');
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Partial<ActiveTimerState>;
+        return {
+          running: Boolean(parsed.running),
+          started_at_ms: typeof parsed.started_at_ms === 'number' ? parsed.started_at_ms : null,
+          accumulated_ms: typeof parsed.accumulated_ms === 'number' ? parsed.accumulated_ms : 0,
+          note: typeof parsed.note === 'string' ? parsed.note : '',
+        };
+      } catch {
+        // Fallback to idle timer
+      }
+    }
+    return { running: false, started_at_ms: null, accumulated_ms: 0, note: '' };
+  }
+
+  saveActiveTimer(timer: ActiveTimerState): void {
+    this.setMeta('active_timer_json', JSON.stringify(timer));
   }
 }
 

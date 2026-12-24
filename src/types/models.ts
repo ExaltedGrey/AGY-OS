@@ -136,3 +136,47 @@ export const OUTCOME_META: Record<VisitOutcome, { label: string; shortLabel: str
   not_at_home: { label: 'Not at Home', shortLabel: 'Not at Home' },
   letter_or_call: { label: 'Phone / Letter / Message', shortLabel: 'Call / Msg' },
 };
+
+export type TimeEntrySource = 'timer' | 'manual';
+
+export interface TimeEntry {
+  id: string;
+  entry_date: string; // 'YYYY-MM-DD'
+  duration_minutes: number;
+  note: string;
+  source: TimeEntrySource;
+  created_at: string;
+}
+
+export interface NewTimeEntryInput {
+  entry_date: string;
+  duration_minutes: number;
+  note: string;
+  source: TimeEntrySource;
+}
+
+export type PioneerRole = 'none' | 'aux_15' | 'aux_30' | 'regular_50' | 'custom';
+
+export interface PioneerSettings {
+  role: PioneerRole;
+  custom_goal_hours: number;
+}
+
+export interface ActiveTimerState {
+  running: boolean;
+  started_at_ms: number | null;
+  accumulated_ms: number;
+  note: string;
+}
+
+export const PIONEER_PRESETS: Record<
+  PioneerRole,
+  { label: string; monthlyHours: number | null; serviceYearHours: number | null }
+> = {
+  none: { label: 'Publisher (No Monthly Goal)', monthlyHours: null, serviceYearHours: null },
+  aux_15: { label: 'Auxiliary Pioneer (15 hrs)', monthlyHours: 15, serviceYearHours: null },
+  aux_30: { label: 'Auxiliary Pioneer (30 hrs)', monthlyHours: 30, serviceYearHours: null },
+  regular_50: { label: 'Regular Pioneer (50 hrs)', monthlyHours: 50, serviceYearHours: 600 },
+  custom: { label: 'Custom Monthly Goal', monthlyHours: null, serviceYearHours: null },
+};
+
