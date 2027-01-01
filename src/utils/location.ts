@@ -83,3 +83,28 @@ export function captureCurrentGPS(): Promise<GPSResult> {
     );
   });
 }
+
+export type QuietFix = { status: 'ok'; fix: GPSResult } | { status: 'denied' } | { status: 'unavailable' };
+
+/** For background-style checks while the app is open: reports the outcome and never throws. */
+export function readLocationQuietly(): Promise<QuietFix> {
+  return new Promise((resolve) => {
+    if (!isGeolocationSupported()) {
+      resolve({ status: 'unavailable' });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        resolve({
+          status: 'ok',
+          fix: {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+            accuracyMeters: position.coords.accuracy || 0,
+          },
+        }),
+      (err) => resolve({ status: err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable' }),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 }
+    );
+  });
+}

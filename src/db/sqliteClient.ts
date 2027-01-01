@@ -1,7 +1,9 @@
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 import {
+  bumpDatabaseRevision,
   clearDatabaseBytes,
   loadDatabaseBytes,
+  readDatabaseRevision,
   requestPersistentStorage,
   saveDatabaseBytes,
 } from './storage';
@@ -88,6 +90,11 @@ export class SQLiteClient {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
   private listenersBound = false;
+  /** Revision of the stored copy this window last loaded or saved */
+  private revision: string | null = null;
+  /** Counts local changes and saves, so a reload can tell if one happened while it was loading */
+  private activity = 0;
+  private savesInFlight = 0;
 
   async init(wasmPath = '/sql-wasm.wasm'): Promise<Database> {
     if (this.db) return this.db;
@@ -110,6 +117,7 @@ export class SQLiteClient {
       });
     }
 
+    this.revision = readDatabaseRevision();
     const existingBytes = await loadDatabaseBytes();
     if (existingBytes && existingBytes.byteLength > 0) {
       try {
@@ -148,6 +156,7 @@ export class SQLiteClient {
 
   scheduleSave(): void {
     this.dirty = true;
+    this.activity += 1;
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
     }
@@ -164,7 +173,42 @@ export class SQLiteClient {
     }
     const bytes = this.db.export();
     this.dirty = false;
-    await saveDatabaseBytes(bytes);
+    this.activity += 1;
+    this.savesInFlight += 1;
+    try {
+      if (await saveDatabaseBytes(bytes)) {
+        this.revision = bumpDatabaseRevision();
+      }
+    } finally {
+      this.savesInFlight -= 1;
+    }
+  }
+
+  /**
+   * Picks up changes saved by another open window (e.g. a browser tab next to the installed app),
+   * so this window doesn't later save an older copy over them. Returns true if data was reloaded.
+   * Does nothing while this window has changes of its own to save.
+   */
+  async reloadIfChangedElsewhere(): Promise<boolean> {
+    const stored = readDatabaseRevision();
+    if (!this.sql || !this.db || !stored || stored === this.revision) return false;
+    if (this.dirty || this.savesInFlight > 0) return false;
+
+    const activityBefore = this.activity;
+    const bytes = await loadDatabaseBytes();
+    if (!bytes || bytes.byteLength === 0 || this.activity !== activityBefore) return false;
+
+    const fresh = new this.sql.Database(bytes);
+    try {
+      applySchemaAndMigrations(fresh);
+    } catch {
+      fresh.close();
+      return false;
+    }
+    this.db.close();
+    this.db = fresh;
+    this.revision = stored;
+    return true;
   }
 
   exportBinary(): Uint8Array {

@@ -193,6 +193,12 @@ export const GuideModal: React.FC<GuideModalProps> = ({
                     <strong>Stop &amp; Save</strong>.
                   </li>
                   <li>
+                    <strong>Saved Places:</strong> While you&apos;re at the hall or a cart spot,
+                    tap <strong>Save This Spot</strong>. When you open Fieldnotes there again, it
+                    asks if you want to start your timer. Phones don&apos;t let it check your
+                    location while it&apos;s closed or your phone is locked.
+                  </li>
+                  <li>
                     <strong>Manual Add Time:</strong> Use the quick chips (<code>+30m</code>,{' '}
                     <code>+1h</code>, <code>+2h</code>) or enter any hours and minutes for any date.
                   </li>
@@ -313,6 +319,19 @@ export const GuideModal: React.FC<GuideModalProps> = ({
                     nobody else can ever see them.
                   </p>
                 </div>
+              </div>
+
+              <div className="transfer-card">
+                <h3>How Your Location Is Used</h3>
+                <p>
+                  Fieldnotes only asks your phone for your location when you tap a GPS button, or,
+                  once you&apos;ve saved a place in Service Time, while the app is open on screen so
+                  it can offer to start your timer. That check happens on your device: Fieldnotes
+                  doesn&apos;t send your location anywhere or keep a history of where you&apos;ve
+                  been. The places you save are stored with your notes and are included in the
+                  backup files you make. To stop the checks, turn off the question under{' '}
+                  <strong>Service Time → Saved Places</strong>.
+                </p>
               </div>
 
               <div className="transfer-card">

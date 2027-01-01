@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { repository } from '../db/repository';
 import { seedSampleMinistryData } from '../db/seedData';
 import { sqliteClient } from '../db/sqliteClient';
+import { DB_REVISION_KEY } from '../db/storage';
 import type {
   ActiveTimerState,
   BacklinkItem,
@@ -13,6 +14,9 @@ import type {
   NewTimeEntryInput,
   NewVisitInput,
   PioneerSettings,
+  PlaceSettings,
+  ServicePlace,
+  ServicePlaceInput,
   SmartFilter,
   SortOption,
   TagCount,
@@ -21,7 +25,9 @@ import type {
   TimeEntry,
   Visit,
 } from '../types/models';
+import { DEFAULT_PLACE_SETTINGS } from '../types/models';
 import { getTodayISO } from '../utils/date';
+import { clearPlaceMemory } from '../utils/servicePlaces';
 import { exportObsidianZip } from '../utils/markdown';
 import { applyCustomThemeToDocument, DEFAULT_CUSTOM_THEME } from '../utils/themeSkin';
 import {
@@ -72,6 +78,8 @@ export function useFieldnotes() {
     accumulated_ms: 0,
     note: '',
   });
+  const [servicePlaces, setServicePlaces] = useState<ServicePlace[]>([]);
+  const [placeSettings, setPlaceSettings] = useState<PlaceSettings>(DEFAULT_PLACE_SETTINGS);
   const [customTheme, setCustomTheme] = useState<CustomThemeSettings>(DEFAULT_CUSTOM_THEME);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -131,6 +139,12 @@ export function useFieldnotes() {
     setBackupMeta(repository.getBackupMeta());
     setPioneerSettings(repository.getPioneerSettings());
     setActiveTimer(repository.getActiveTimer());
+    setServicePlaces((prev) => {
+      // Keep the same array when nothing changed, so edits elsewhere don't trigger location checks
+      const next = repository.getServicePlaces();
+      return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+    });
+    setPlaceSettings(repository.getPlaceSettings());
     setCustomTheme(repository.getCustomTheme());
     setVersion((v) => v + 1);
     setSelectedContactId((prev) => {
@@ -157,6 +171,27 @@ export function useFieldnotes() {
       cancelled = true;
     };
   }, [refreshAll]);
+
+  // Keep this window in step with any other open window of the app (e.g. a tab and the installed app)
+  const syncFromOtherWindow = useCallback(async () => {
+    if (await sqliteClient.reloadIfChangedElsewhere()) refreshAll();
+  }, [refreshAll]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void syncFromOtherWindow();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DB_REVISION_KEY) void syncFromOtherWindow();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [ready, syncFromOtherWindow]);
 
   const filteredContacts = useMemo(() => {
     if (!ready) return [];
@@ -381,6 +416,7 @@ export function useFieldnotes() {
 
   const resetAllData = useCallback(async () => {
     await sqliteClient.resetDatabase();
+    clearPlaceMemory();
     refreshAll();
     setSelectedContactId(null);
     showToast('Local database cleared');
@@ -440,6 +476,30 @@ export function useFieldnotes() {
       showToast('Service timer started');
     },
     [activeTimer.accumulated_ms, activeTimer.note, showToast]
+  );
+
+  /** Starts the timer only if nothing is running or paused; resolves to whether it started. */
+  const startTimerAtPlace = useCallback(
+    async (placeName: string) => {
+      await syncFromOtherWindow();
+      const current = repository.getActiveTimer();
+      if (current.running || current.accumulated_ms > 0) {
+        setActiveTimer(current);
+        return false;
+      }
+      const now = Date.now();
+      const next: ActiveTimerState = {
+        running: true,
+        started_at_ms: now,
+        accumulated_ms: 0,
+        note: current.note.trim() ? current.note : placeName,
+      };
+      repository.saveActiveTimer(next);
+      setActiveTimer(next);
+      setNowMs(now);
+      return true;
+    },
+    [syncFromOtherWindow]
   );
 
   const pauseTimer = useCallback(() => {
@@ -512,6 +572,38 @@ export function useFieldnotes() {
     setActiveTimer(cleared);
     showToast('Timer reset');
   }, [showToast]);
+
+  const addServicePlace = useCallback(
+    (input: ServicePlaceInput) => {
+      const saved = repository.addServicePlace(input);
+      refreshAll();
+      showToast(`Saved ${saved.name}`);
+    },
+    [refreshAll, showToast]
+  );
+
+  const updateServicePlace = useCallback(
+    (id: string, input: ServicePlaceInput) => {
+      repository.updateServicePlace(id, input);
+      refreshAll();
+      showToast('Place updated');
+    },
+    [refreshAll, showToast]
+  );
+
+  const deleteServicePlace = useCallback(
+    (id: string) => {
+      repository.deleteServicePlace(id);
+      refreshAll();
+      showToast('Place removed');
+    },
+    [refreshAll, showToast]
+  );
+
+  const updatePlaceSettings = useCallback((settings: PlaceSettings) => {
+    repository.savePlaceSettings(settings);
+    setPlaceSettings(settings);
+  }, []);
 
   const addTimeEntry = useCallback(
     (input: NewTimeEntryInput) => {
@@ -624,6 +716,13 @@ export function useFieldnotes() {
     startTimer,
     pauseTimer,
     resumeTimer,
+    startTimerAtPlace,
+    servicePlaces,
+    addServicePlace,
+    updateServicePlace,
+    deleteServicePlace,
+    placeSettings,
+    updatePlaceSettings,
     updateTimerNote,
     stopAndSaveTimer,
     discardTimer,

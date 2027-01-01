@@ -11,6 +11,9 @@ import type {
   NewVisitInput,
   PioneerRole,
   PioneerSettings,
+  PlaceSettings,
+  ServicePlace,
+  ServicePlaceInput,
   TagCount,
   TerritoryCount,
   TimeEntry,
@@ -20,6 +23,12 @@ import type {
 } from '../types/models';
 import { getTodayISO } from '../utils/date';
 import { extractTags, extractWikilinks } from '../utils/markdown';
+import {
+  clampRadius,
+  cleanPlaceName,
+  parsePlaceSettings,
+  parseServicePlaces,
+} from '../utils/servicePlaces';
 import { DEFAULT_CUSTOM_THEME, sanitizeCustomTheme } from '../utils/themeSkin';
 import { sqliteClient, type SQLiteClient } from './sqliteClient';
 
@@ -730,6 +739,56 @@ export class FieldnotesRepository {
 
   saveActiveTimer(timer: ActiveTimerState): void {
     this.setMeta('active_timer_json', JSON.stringify(timer));
+  }
+
+  // ---- Saved Service Places ----
+
+  getServicePlaces(): ServicePlace[] {
+    return parseServicePlaces(this.getMeta('service_places_json'));
+  }
+
+  addServicePlace(input: ServicePlaceInput): ServicePlace {
+    const place: ServicePlace = {
+      ...input,
+      id: generateId(),
+      name: cleanPlaceName(input.name),
+      radius_m: clampRadius(input.radius_m),
+      created_at: new Date().toISOString(),
+    };
+    this.saveServicePlaces([...this.getServicePlaces(), place]);
+    return place;
+  }
+
+  updateServicePlace(id: string, input: ServicePlaceInput): void {
+    this.saveServicePlaces(
+      this.getServicePlaces().map((place) =>
+        place.id === id
+          ? {
+              ...place,
+              ...input,
+              name: cleanPlaceName(input.name),
+              radius_m: clampRadius(input.radius_m),
+            }
+          : place
+      )
+    );
+  }
+
+  deleteServicePlace(id: string): void {
+    this.saveServicePlaces(this.getServicePlaces().filter((place) => place.id !== id));
+  }
+
+  private saveServicePlaces(places: ServicePlace[]): void {
+    this.setMeta('service_places_json', JSON.stringify(places));
+    this.markModified();
+  }
+
+  getPlaceSettings(): PlaceSettings {
+    return parsePlaceSettings(this.getMeta('service_place_settings_json'));
+  }
+
+  savePlaceSettings(settings: PlaceSettings): void {
+    this.setMeta('service_place_settings_json', JSON.stringify(settings));
   }
 
   // ---- Custom Theme & Photo Skin ----

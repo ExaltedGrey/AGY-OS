@@ -213,3 +213,40 @@ export const ACCENT_PRESETS: Array<{
 ];
 
 
+
+// ---- Saved service places (arrival prompt) ----
+
+export interface ServicePlace {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  radius_m: number;
+  created_at: string;
+}
+
+export interface ServicePlaceInput {
+  name: string;
+  lat: number;
+  lng: number;
+  radius_m: number;
+}
+
+export interface PlaceSettings {
+  ask_on_arrival: boolean;
+  auto_start: boolean;
+}
+
+export const DEFAULT_PLACE_SETTINGS: PlaceSettings = {
+  ask_on_arrival: true,
+  auto_start: false,
+};
+
+export const DEFAULT_PLACE_RADIUS_M = 150;
+
+export const PLACE_RADIUS_OPTIONS: Array<{ meters: number; label: string }> = [
+  { meters: 100, label: 'Very close (about 330 ft)' },
+  { meters: 150, label: 'Nearby (about 500 ft)' },
+  { meters: 250, label: 'Wider (about 800 ft)' },
+  { meters: 400, label: 'Big area (about ¼ mile)' },
+];

@@ -1847,6 +1847,98 @@
   color: var(--text-muted);
 }
 
+/* Saved places & "start your timer?" question */
+.place-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.place-form-extras {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.place-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.place-row-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.place-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.place-toggle input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.place-prompt {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  width: min(440px, calc(100vw - 24px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.place-prompt-icon {
+  color: var(--accent);
+  margin-top: 1px;
+}
+
+.place-prompt-text {
+  overflow-wrap: anywhere;
+}
+
+.place-prompt-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+}
+
+.place-prompt-actions .btn {
+  flex: 1;
+  padding: 10px 14px;
+}
+
 /* Appearance & Photo Skin Studio */
 .wallpaper-drop-btn {
   width: 100%;

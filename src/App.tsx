@@ -5,10 +5,12 @@ import { CommandPalette } from './components/CommandPalette';
 import { ContactDetail } from './components/ContactDetail';
 import { ContactList } from './components/ContactList';
 import { GuideModal, type GuideTab } from './components/GuideModal';
+import { PlacePromptBanner } from './components/PlacePromptBanner';
 import { ServiceTimeView } from './components/ServiceTimeView';
 import { Sidebar } from './components/Sidebar';
 import { ThemeModal } from './components/ThemeModal';
 import { useFieldnotes } from './hooks/useFieldnotes';
+import { usePlacePrompt } from './hooks/usePlacePrompt';
 import { formatStopwatch } from './utils/time';
 
 export function App() {
@@ -34,6 +36,20 @@ export function App() {
     setActiveSection('time');
     setMobileView('detail');
   };
+
+  const placePrompt = usePlacePrompt({
+    ready: fn.ready,
+    places: fn.servicePlaces,
+    settings: fn.placeSettings,
+    timerIdle: !fn.activeTimer.running && fn.activeTimer.accumulated_ms === 0,
+    startTimerAtPlace: fn.startTimerAtPlace,
+    onTimerAlreadyActive: () => {
+      openServiceTime();
+      setSidebarOpen(false);
+      fn.showToast('You already have a timer going');
+    },
+    onNotify: fn.showToast,
+  });
 
   // Global Cmd/Ctrl+K shortcut
   useEffect(() => {
@@ -157,6 +173,16 @@ export function App() {
           onAddTimeEntry={fn.addTimeEntry}
           onUpdateTimeEntry={fn.updateTimeEntry}
           onDeleteTimeEntry={fn.deleteTimeEntry}
+          servicePlaces={{
+            places: fn.servicePlaces,
+            settings: fn.placeSettings,
+            checkStatus: placePrompt.checkStatus,
+            onTurnOnChecks: placePrompt.turnOnChecks,
+            onUpdateSettings: fn.updatePlaceSettings,
+            onAddPlace: fn.addServicePlace,
+            onUpdatePlace: fn.updateServicePlace,
+            onDeletePlace: fn.deleteServicePlace,
+          }}
           onOpenSidebar={() => setSidebarOpen(true)}
           onNotify={fn.showToast}
         />
@@ -277,6 +303,15 @@ export function App() {
             </main>
           )}
         </>
+      )}
+
+      {placePrompt.promptPlace && (
+        <PlacePromptBanner
+          placeName={placePrompt.promptPlace.name}
+          fromLink={placePrompt.promptFromLink}
+          onStart={() => void placePrompt.acceptPrompt()}
+          onDismiss={placePrompt.dismissPrompt}
+        />
       )}
 
       {showFloatingTimerPill && (

@@ -23,6 +23,7 @@ import {
   type PioneerSettings,
   type TimeEntry,
 } from '../types/models';
+import { ServicePlacesCard, type ServicePlacesCardProps } from './ServicePlacesCard';
 import { formatShortDate, getTodayISO } from '../utils/date';
 import {
   formatDurationMinutes,
@@ -58,6 +59,7 @@ interface ServiceTimeViewProps {
     patch: Partial<Pick<TimeEntry, 'entry_date' | 'duration_minutes' | 'note'>>
   ) => void;
   onDeleteTimeEntry: (id: string) => void;
+  servicePlaces: Omit<ServicePlacesCardProps, 'onNotify'>;
   onOpenSidebar: () => void;
   onNotify: (msg: string) => void;
 }
@@ -90,6 +92,7 @@ export const ServiceTimeView: React.FC<ServiceTimeViewProps> = ({
   onAddTimeEntry,
   onUpdateTimeEntry,
   onDeleteTimeEntry,
+  servicePlaces,
   onOpenSidebar,
   onNotify,
 }) => {
@@ -542,7 +545,10 @@ export const ServiceTimeView: React.FC<ServiceTimeViewProps> = ({
             </form>
           </section>
 
-          {/* 4. Monthly Session Log */}
+          {/* 4. Saved Places */}
+          <ServicePlacesCard {...servicePlaces} onNotify={onNotify} />
+
+          {/* 5. Monthly Session Log */}
           <section aria-label="Logged time entries">
             <div className="section-header">
               <h2 className="section-heading">

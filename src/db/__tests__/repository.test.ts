@@ -239,4 +239,26 @@ describe('FieldnotesRepository (SQLite)', () => {
     expect(freshRepo.getCustomTheme().wallpaperDataUrl).toBeNull();
     expect(freshRepo.getMeta('custom_theme_wallpaper')).toBeNull();
   });
+
+  it('saves, edits, and removes service places without touching the timer or time entries', () => {
+    const timer = { running: true, started_at_ms: 1_700_000_000_000, accumulated_ms: 5000, note: 'Cart' };
+    repo.saveActiveTimer(timer);
+    repo.addTimeEntry({ entry_date: '2026-10-03', duration_minutes: 90, note: '', source: 'manual' });
+    expect(repo.getServicePlaces()).toEqual([]);
+    expect(repo.getPlaceSettings()).toEqual({ ask_on_arrival: true, auto_start: false });
+
+    const place = repo.addServicePlace({ name: '  Sample  Hall ', lat: 10, lng: -40, radius_m: 150 });
+    expect(place.name).toBe('Sample Hall');
+    repo.updateServicePlace(place.id, { name: 'Sample Cart', lat: 11, lng: -41, radius_m: 250 });
+    expect(repo.getServicePlaces()).toEqual([
+      { ...place, name: 'Sample Cart', lat: 11, lng: -41, radius_m: 250 },
+    ]);
+    repo.savePlaceSettings({ ask_on_arrival: false, auto_start: true });
+    expect(repo.getPlaceSettings()).toEqual({ ask_on_arrival: false, auto_start: true });
+    repo.deleteServicePlace(place.id);
+    expect(repo.getServicePlaces()).toEqual([]);
+
+    expect(repo.getActiveTimer()).toEqual(timer);
+    expect(repo.getMonthTotalMinutes('2026-10')).toBe(90);
+  });
 });

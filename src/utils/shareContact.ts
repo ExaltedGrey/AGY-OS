@@ -90,7 +90,10 @@ export async function copyContactToClipboard(
   contact: ContactSummary,
   visits: Visit[]
 ): Promise<void> {
-  const text = formatContactShareText(contact, visits);
+  await copyTextToClipboard(formatContactShareText(contact, visits));
+}
+
+export async function copyTextToClipboard(text: string): Promise<void> {
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
     await navigator.clipboard.writeText(text);
     return;

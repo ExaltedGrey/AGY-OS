@@ -43,8 +43,9 @@ export async function loadDatabaseBytes(): Promise<Uint8Array | null> {
   }
 }
 
-export async function saveDatabaseBytes(bytes: Uint8Array): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
+/** Resolves to true only once the bytes are safely stored. */
+export async function saveDatabaseBytes(bytes: Uint8Array): Promise<boolean> {
+  if (typeof indexedDB === 'undefined') return false;
   try {
     const db = await openIDB();
     await new Promise<void>((resolve, reject) => {
@@ -54,8 +55,10 @@ export async function saveDatabaseBytes(bytes: Uint8Array): Promise<void> {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed to save database to IndexedDB'));
     });
+    return true;
   } catch (err) {
     console.warn('Could not persist SQLite bytes to IndexedDB:', err);
+    return false;
   }
 }
 
@@ -71,6 +74,30 @@ export async function clearDatabaseBytes(): Promise<void> {
     });
   } catch (err) {
     console.warn('Could not clear IndexedDB:', err);
+  }
+}
+
+/**
+ * Changes on every save, so another open window of the app can tell that its copy is out of date.
+ * Holds a random value only, never any notes.
+ */
+export const DB_REVISION_KEY = 'fieldnotes_db_rev';
+
+export function readDatabaseRevision(): string | null {
+  try {
+    return window.localStorage.getItem(DB_REVISION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function bumpDatabaseRevision(): string | null {
+  const revision = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  try {
+    window.localStorage.setItem(DB_REVISION_KEY, revision);
+    return revision;
+  } catch {
+    return null;
   }
 }
 
