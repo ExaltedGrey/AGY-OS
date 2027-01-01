@@ -5,6 +5,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { ContactDetail } from './components/ContactDetail';
 import { ContactList } from './components/ContactList';
 import { GuideModal, type GuideTab } from './components/GuideModal';
+import { NotebookErrorScreen } from './components/NotebookErrorScreen';
 import { PlacePromptBanner } from './components/PlacePromptBanner';
 import { ServiceTimeView } from './components/ServiceTimeView';
 import { Sidebar } from './components/Sidebar';
@@ -89,13 +90,11 @@ export function App() {
 
   if (fn.initError) {
     return (
-      <div className="empty-state" style={{ height: '100vh' }}>
-        <div className="empty-icon">
-          <BookOpen size={24} />
-        </div>
-        <h1 className="empty-title">Could not start SQLite database</h1>
-        <p className="empty-desc">{fn.initError}</p>
-      </div>
+      <NotebookErrorScreen
+        error={fn.initError}
+        onDownloadDamaged={fn.downloadDamagedFile}
+        onStartNew={fn.startNewNotebook}
+      />
     );
   }
 

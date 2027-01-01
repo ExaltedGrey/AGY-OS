@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { repository } from '../db/repository';
 import { seedSampleMinistryData } from '../db/seedData';
-import { sqliteClient } from '../db/sqliteClient';
+import { NotebookOpenError, sqliteClient } from '../db/sqliteClient';
 import { DB_REVISION_KEY } from '../db/storage';
 import type {
   ActiveTimerState,
@@ -51,7 +51,7 @@ function triggerDownload(blob: Blob, filename: string): void {
 
 export function useFieldnotes() {
   const [ready, setReady] = useState(false);
-  const [initError, setInitError] = useState<string | null>(null);
+  const [initError, setInitError] = useState<Error | null>(null);
   const [version, setVersion] = useState(0);
 
   const [contacts, setContacts] = useState<ContactSummary[]>([]);
@@ -165,12 +165,27 @@ export function useFieldnotes() {
       })
       .catch((err) => {
         if (cancelled) return;
-        setInitError(err instanceof Error ? err.message : 'Failed to initialize SQLite.');
+        setInitError(err instanceof Error ? err : new Error('Failed to initialize SQLite.'));
       });
     return () => {
       cancelled = true;
     };
   }, [refreshAll]);
+
+  const damagedFile = initError instanceof NotebookOpenError ? initError.damagedFile : null;
+
+  const downloadDamagedFile = useCallback(() => {
+    if (!damagedFile) return;
+    triggerDownload(
+      new Blob([damagedFile.slice().buffer as ArrayBuffer], { type: 'application/x-sqlite3' }),
+      `fieldnotes-recovery-${getTodayISO()}.sqlite`
+    );
+  }, [damagedFile]);
+
+  const startNewNotebook = useCallback(async () => {
+    await sqliteClient.setAsideDamagedNotebook();
+    window.location.reload();
+  }, []);
 
   // Keep this window in step with any other open window of the app (e.g. a tab and the installed app)
   const syncFromOtherWindow = useCallback(async () => {
@@ -663,6 +678,8 @@ export function useFieldnotes() {
   return {
     ready,
     initError,
+    downloadDamagedFile,
+    startNewNotebook,
     contacts,
     filteredContacts,
     selectedContact,

@@ -6,6 +6,7 @@ import {
   readDatabaseRevision,
   requestPersistentStorage,
   saveDatabaseBytes,
+  setAsideDatabaseBytes,
 } from './storage';
 
 const SCHEMA_SQL = `
@@ -84,6 +85,21 @@ function applySchemaAndMigrations(db: Database): void {
   }
 }
 
+/**
+ * The saved notes exist but couldn't be opened. The app must stop here rather than start empty,
+ * because its next save would replace them.
+ */
+export class NotebookOpenError extends Error {
+  /** The saved file itself, when it could be read but is damaged */
+  readonly damagedFile: Uint8Array | null;
+
+  constructor(message: string, damagedFile: Uint8Array | null = null) {
+    super(message);
+    this.name = 'NotebookOpenError';
+    this.damagedFile = damagedFile;
+  }
+}
+
 export class SQLiteClient {
   private sql: SqlJsStatic | null = null;
   private db: Database | null = null;
@@ -118,16 +134,23 @@ export class SQLiteClient {
     }
 
     this.revision = readDatabaseRevision();
-    const existingBytes = await loadDatabaseBytes();
+    let existingBytes: Uint8Array | null;
+    try {
+      existingBytes = await loadDatabaseBytes();
+    } catch (err) {
+      console.warn('Saved notes could not be read:', err);
+      throw new NotebookOpenError('Saved notes could not be read.');
+    }
     if (existingBytes && existingBytes.byteLength > 0) {
+      const stored = new this.sql.Database(existingBytes);
       try {
-        this.db = new this.sql.Database(existingBytes);
-        applySchemaAndMigrations(this.db);
+        applySchemaAndMigrations(stored);
       } catch (err) {
-        console.warn('Stored SQLite binary could not be loaded, initializing fresh DB:', err);
-        this.db = new this.sql.Database();
-        applySchemaAndMigrations(this.db);
+        console.warn('Saved notes could not be opened:', err);
+        stored.close();
+        throw new NotebookOpenError('Saved notes could not be opened.', existingBytes);
       }
+      this.db = stored;
     } else {
       this.db = new this.sql.Database();
       applySchemaAndMigrations(this.db);
@@ -137,6 +160,12 @@ export class SQLiteClient {
     await requestPersistentStorage();
     this.bindLifecycleFlush();
     return this.db;
+  }
+
+  /** After a damaged file, keeps that file in its own slot and lets init() start a new notebook. */
+  async setAsideDamagedNotebook(): Promise<void> {
+    if (this.db) throw new Error('The notebook is already open.');
+    await setAsideDatabaseBytes();
   }
 
   /** Used in unit tests to inject a fresh in-memory database without IndexedDB */
@@ -178,6 +207,9 @@ export class SQLiteClient {
     try {
       if (await saveDatabaseBytes(bytes)) {
         this.revision = bumpDatabaseRevision();
+      } else {
+        // Keep trying: these changes are still only in memory
+        this.dirty = true;
       }
     } finally {
       this.savesInFlight -= 1;
@@ -195,7 +227,7 @@ export class SQLiteClient {
     if (this.dirty || this.savesInFlight > 0) return false;
 
     const activityBefore = this.activity;
-    const bytes = await loadDatabaseBytes();
+    const bytes = await loadDatabaseBytes().catch(() => null);
     if (!bytes || bytes.byteLength === 0 || this.activity !== activityBefore) return false;
 
     const fresh = new this.sql.Database(bytes);
